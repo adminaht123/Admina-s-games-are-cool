@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>admina's games</title>
+    <style>
+        :root {
+            --mouse-x: 50%; --mouse-y: 50%;
+            --tilt-x: 0deg; --tilt-y: 0deg;
+            --navy: #000080; --orange: #FF4500;
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background-color: #00001a;
+            display: flex; justify-content: center; align-items: center;
+            perspective: 1200px; font-family: 'Segoe UI', sans-serif;
+        }
+
+        /* Fixed 3D Container */
+        .main-surface {
+            position: relative;
+            width: 85vw; height: 85vh;
+            background: var(--navy);
+            border-radius: 30px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            box-shadow: 0 50px 100px rgba(0,0,0,0.8);
+            transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+            transition: transform 0.1s ease-out;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+        }
+
+        /* Fixed Orange Reflection */
+        .reflection {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(
+                circle at var(--mouse-x) var(--mouse-y), 
+                rgba(255, 69, 0, 0.5) 0%, 
+                rgba(255, 140, 0, 0.1) 35%, 
+                transparent 65%
+            );
+            mix-blend-mode: screen; pointer-events: none; z-index: 1;
+        }
+
+        .content-layer { z-index: 2; display: flex; flex-direction: column; align-items: center; width: 100%; }
+        h1 { color: white; font-size: 3rem; margin-bottom: 20px; text-shadow: 0 10px 20px rgba(0,0,0,0.4); }
+        .menu { display: flex; gap: 15px; margin-bottom: 20px; }
+
+        .game-btn {
+            width: 100px; height: 100px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 15px;
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; transition: all 0.3s ease;
+            backdrop-filter: blur(10px); color: white; font-weight: bold;
+        }
+
+        .game-btn:hover { background: var(--orange); transform: translateZ(30px); }
+
+        #gameCanvas {
+            background: #000022; border: 2px solid white;
+            display: none; width: 400px; height: 400px;
+        }
+
+        /* Digital Arrow Keys */
+        .controls { display: none; grid-template-columns: repeat(3, 50px); gap: 5px; margin-top: 15px; }
+        .btn {
+            width: 50px; height: 50px; background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px; display: flex; justify-content: center; align-items: center;
+            color: white; cursor: pointer; user-select: none;
+        }
+        .btn:active { background: var(--orange); }
+        .up { grid-column: 2; } .left { grid-column: 1; } .down { grid-column: 2; } .right { grid-column: 3; }
+    </style>
+</head>
+<body>
+
+    <div class="main-surface" id="surface">
+        <div class="reflection"></div>
+        <div class="content-layer">
+            <h1>admina's games</h1>
+            <div class="menu" id="mainMenu">
+                <div class="game-btn" onclick="initGame('snake')">snake</div>
+                <div class="game-btn" onclick="initGame('pong')">pong</div>
+                <div class="game-btn" onclick="initGame('ddr')">ddr</div>
+            </div>
+            <canvas id="gameCanvas" width="400" height="400"></canvas>
+            <div class="controls" id="dpad">
+                <div class="btn up" onmousedown="press('ArrowUp')">▲</div>
+                <div class="btn left" onmousedown="press('ArrowLeft')">◀</div>
+                <div class="btn down" onmousedown="press('ArrowDown')">▼</div>
+                <div class="btn right" onmousedown="press('ArrowRight')">▶</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let loop;
+
+        // 3D Tilt Logic
+        window.addEventListener('mousemove', (e) => {
+            const x = (e.clientX / window.innerWidth) * 100;
+            const y = (e.clientY / window.innerHeight) * 100;
+            const tx = (window.innerHeight / 2 - e.clientY) / 25;
+            const ty = (e.clientX - window.innerWidth / 2) / 25;
+            document.documentElement.style.setProperty('--mouse-x', `${x}%`);
+            document.documentElement.style.setProperty('--mouse-y', `${y}%`);
+            document.documentElement.style.setProperty('--tilt-x', `${tx}deg`);
+            document.documentElement.style.setProperty('--tilt-y', `${ty}deg`);
+        });
+
+        function press(k) { window.dispatchEvent(new KeyboardEvent('keydown', {key: k})); }
+
+        function initGame(type) {
+            clearInterval(loop);
+            document.getElementById('mainMenu').style.display = 'none';
+            canvas.style.display = 'block';
+            document.getElementById('dpad').style.display = 'grid';
+            if(type === 'snake') startSnake();
+            if(type === 'pong') startPong();
+            if(type === 'ddr') startDDR();
+        }
+
+        function startSnake() {
+            let s = [{x:200, y:200}], d = 'R', f = {x:100, y:100};
+            window.onkeydown = e => {
+                if(e.key==='ArrowUp'&&d!=='D') d='U'; if(e.key==='ArrowDown'&&d!=='U') d='D';
+                if(e.key==='ArrowLeft'&&d!=='R') d='L'; if(e.key==='ArrowRight'&&d!=='L') d='R';
+            };
+            loop = setInterval(() => {
+                ctx.fillStyle='#000022'; ctx.fillRect(0,0,400,400);
+                let h = {...s[0]};
+                if(d==='U') h.y-=20; if(d==='D') h.y+=20; if(d==='L') h.x-=20; if(d==='R') h.x+=20;
+                s.unshift(h);
+                if(h.x===f.x && h.y===f.y) f={x:Math.floor(Math.random()*20)*20, y:Math.floor(Math.random()*20)*20}; else s.pop();
+                ctx.fillStyle='orange'; ctx.fillRect(f.x,f.y,18,18);
+                ctx.fillStyle='white'; s.forEach(p=>ctx.fillRect(p.x,p.y,18,18));
+                if(h.x<0||h.x>=400||h.y<0||h.y>=400) location.reload();
+            }, 100);
+        }
+
+        function startPong() {
+            let bx=200, by=200, vx=5, vy=5, py=150;
+            window.onkeydown = e => { if(e.key==='ArrowUp') py-=20; if(e.key==='ArrowDown') py+=20; };
+            loop = setInterval(() => {
+                ctx.fillStyle='#000022'; ctx.fillRect(0,0,400,400);
+                bx+=vx; by+=vy;
+                if(by<0||by>400) vy=-vy;
+                if(bx<0) { if(by>py && by<py+80) vx=-vx; else location.reload(); }
+                if(bx>400) vx=-vx;
+                ctx.fillStyle='white'; ctx.fillRect(0, py, 10, 80);
+                ctx.fillStyle='orange'; ctx.beginPath(); ctx.arc(bx,by,8,0,7); ctx.fill();
+            }, 30);
+        }
+
+        function startDDR() {
+            let arrows = [], score = 0;
+            const lanes = {ArrowLeft: 50, ArrowDown: 150, ArrowUp: 250, ArrowRight: 350};
+            window.onkeydown = e => {
+                arrows.forEach((a,i) => { if(e.key===a.k && a.y<70 && a.y>20) { arrows.splice(i,1); score+=10; } });
+            };
+            loop = setInterval(() => {
+                ctx.fillStyle='#000022'; ctx.fillRect(0,0,400,400);
+                Object.values(lanes).forEach(x => { ctx.strokeStyle='gray'; ctx.strokeRect(x-20, 30, 40, 40); });
+                if(Math.random()<0.05) {
+                    let k = Object.keys(lanes)[Math.floor(Math.random()*4)];
+                    arrows.push({k: k, x: lanes[k], y: 400});
+                }
+                arrows.forEach((a,i) => {
+                    a.y-=5; ctx.fillStyle='orange'; ctx.fillRect(a.x-15, a.y, 30, 30);
+                    if(a.y<0) arrows.splice(i,1);
+                });
+                ctx.fillStyle='white'; ctx.fillText("Score: "+score, 10, 20);
+            }, 30);
+        }
+    </script>
+</body>
+</html>
